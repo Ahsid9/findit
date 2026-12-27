@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FindIt — Smart Lost &amp; Found System</title>
+  <meta name="description" content="A smart campus and public-space Lost &amp; Found platform combining computer vision similarity, full-text search, automated matching, and private ownership verification." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231D4E45'/%3E%3Ccircle cx='14' cy='14' r='6.5' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3Cpath d='M19 19l5.5 5.5' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='14' cy='14' r='2.1' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Navigation -->
+  <header class="topbar" id="topbar">
+    <div class="container topbar-inner">
+      <a href="#browse" class="brand" id="brand-logo" aria-label="FindIt Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="M15.5 15.5L20 20" />
+            <circle cx="10.5" cy="10.5" r="2.2" />
+          </svg>
+        </span>
+        <span class="brand-text">FindIt</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <button class="nav-tab active" data-view="browse" id="nav-browse">Browse</button>
+        <button class="nav-tab" data-view="matches" id="nav-matches">
+          Matches
+          <span class="nav-count" id="nav-match-count">0</span>
+        </button>
+        <button class="nav-tab" data-view="claims" id="nav-claims">
+          Claims
+          <span class="nav-count hidden" id="nav-claim-count">0</span>
+        </button>
+        <button class="nav-tab" data-view="engine" id="nav-engine">Engine Lab</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="btn-open-report">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Report Item</span>
+        </button>
+
+        <div class="notif-wrap">
+          <button class="icon-btn" id="btn-notif" aria-label="Notifications" title="Notifications">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+            </svg>
+            <span class="notif-dot hidden" id="notif-badge">0</span>
+          </button>
+
+          <div class="notif-popover hidden" id="notif-popover" role="region" aria-label="Notification Center">
+            <div class="notif-head">
+              <div>
+                <strong>Notifications</strong>
+                <span class="live-indicator" id="sse-status" title="Live event stream status">● Live</span>
+              </div>
+              <button class="text-btn" id="btn-mark-all-read">Mark all read</button>
+            </div>
+            <div class="notif-list" id="notif-list">
+              <p class="empty-muted">Sign in to receive real-time match and verification alerts.</p>
+            </div>
+          </div>
+        </div>
+
+        <button class="account-btn" id="btn-account" aria-label="Account menu">
+          <span class="avatar-circle" id="account-avatar">?</span>
+          <span class="account-name" id="account-name">Sign in</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- ==================== BROWSE VIEW ==================== -->
+    <section id="view-browse" class="view active">
+      <div class="hero-row">
+        <div class="hero-copy">
+          <h1>Reunite lost belongings across campus</h1>
+          <p class="hero-sub">
+            Report a missing or found item with a photo. FindIt compares visual descriptors, descriptions, campus zones, and timing to suggest matches automatically — then verifies ownership privately.
+          </p>
+        </div>
+        <div class="hero-stats" id="hero-stats">
+          <div class="stat-cell">
+            <span class="stat-value" id="stat-open-lost">—</span>
+            <span class="stat-label">Active lost</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-value" id="stat-open-found">—</span>
+            <span class="stat-label">Active found</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-value" id="stat-matches">—</span>
+            <span class="stat-label">Auto-matches</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search + Visual Lookup Bar -->
+      <div class="search-panel">
+        <form class="search-form" id="search-form">
+          <div class="search-input-wrap">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input
+              type="search"
+              id="search-input"
+              placeholder="Search items, brands, colors, or buildings (e.g. leather wallet, Sony, library)..."
+              autocomplete="off"
+            />
+            <label class="photo-search-btn" for="photo-search-input" title="Search visually similar items by uploading a photo">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+              <span>Search by photo</span>
+            </label>
+            <input type="file" id="photo-search-input" accept="image/jpeg,image/png,image/webp" hidden />
+          </div>
+          <button type="submit" class="btn btn-secondary" id="btn-search-submit">Search</button>
+        </form>
+
+        <div class="filter-row">
+          <div class="segmented" role="group" aria-label="Filter report type">
+            <button class="seg-btn active" data-type="">All</button>
+            <button class="seg-btn" data-type="lost">Lost</button>
+            <button class="seg-btn" data-type="found">Found</button>
+          </div>
+
+          <select id="filter-category" class="filter-select" aria-label="Filter by category">
+            <option value="">All categories</option>
+          </select>
+
+          <select id="filter-zone" class="filter-select" aria-label="Filter by campus zone">
+            <option value="">All locations</option>
+          </select>
+
+          <label class="toggle-chip">
+            <input type="checkbox" id="filter-has-photo" />
+            <span>With photo only</span>
+          </label>
+
+          <button class="text-btn hidden" id="btn-clear-search">Clear search</button>
+        </div>
+
+        <div class="search-meta hidden" id="search-meta">
+          <span id="search-meta-text"></span>
+          <div class="palette-strip" id="query-palette"></div>
+        </div>
+      </div>
+
+      <!-- Items Grid -->
+      <div class="items-grid" id="items-grid" aria-live="polite">
+        <p class="empty-muted">Loading campus reports…</p>
+      </div>
+    </section>
+
+    <!-- ==================== MATCHES VIEW ==================== -->
+    <section id="view-matches" class="view">
+      <div class="section-header">
+        <div>
+          <h1>Suggested Matches</h1>
+          <p class="section-sub">
+            Automatically paired lost and found reports ranked by visual similarity, TF-IDF description overlap, category, Haversine distance, and timeline plausibility.
+          </p>
+        </div>
+        <button class="btn btn-secondary" id="btn-recompute">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span>Re-run matcher</span>
+        </button>
+      </div>
+
+      <div class="matches-list" id="matches-list"></div>
+    </section>
+
+    <!-- ==================== CLAIMS VIEW ==================== -->
+    <section id="view-claims" class="view">
+      <div class="section-header">
+        <div>
+          <h1>Private Verification Claims</h1>
+          <p class="section-sub">
+            Challenge answers, hidden clues, and contact details are strictly scoped to the item holder, the claimant, and authorized campus staff.
+          </p>
+        </div>
+        <div class="privacy-note-pill">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Row-level privacy active</span>
+        </div>
+      </div>
+
+      <div class="claims-list" id="claims-list"></div>
+    </section>
+
+    <!-- ==================== ENGINE LAB VIEW ==================== -->
+    <section id="view-engine" class="view">
+      <div class="section-header">
+        <div>
+          <h1>Engine Lab</h1>
+          <p class="section-sub">
+            Inspect FindIt's underlying computer vision descriptors, hybrid matching weights, SQLite FTS5 indexing, and real-time event pipeline.
+          </p>
+        </div>
+      </div>
+
+      <div class="engine-grid">
+        <!-- Pairwise Visual & Text Comparator -->
+        <div class="panel engine-wide">
+          <div class="panel-head">
+            <div>
+              <h2>Pairwise Similarity Inspector</h2>
+              <p class="muted-sm">Compare any two items using real pHash, dHash, Gaussian center-weighted HSV histograms, edge gradients, and TF-IDF cosine similarity.</p>
+            </div>
+          </div>
+          <div class="compare-controls">
+            <select id="lab-item-a" class="filter-select" aria-label="First item to compare"></select>
+            <span class="compare-vs">vs</span>
+            <select id="lab-item-b" class="filter-select" aria-label="Second item to compare"></select>
+            <button class="btn btn-primary" id="btn-lab-compare">Analyze pair</button>
+          </div>
+          <div id="lab-compare-result" class="lab-compare-result">
+            <p class="empty-muted">Select two items and click Analyze pair to inspect feature vectors and Hamming distances.</p>
+          </div>
+        </div>
+
+        <!-- Live Weight Reranker -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Live Weight Tuning</h2>
+              <p class="muted-sm">Adjust signal weights to see how candidate pairs re-rank dynamically.</p>
+            </div>
+            <button class="text-btn" id="btn-reset-weights">Reset</button>
+          </div>
+          <div class="sliders-stack">
+            <label class="slider-row">
+              <span>Image similarity <strong id="lbl-w-image">36%</strong></span>
+              <input type="range" id="w-image" min="0" max="100" value="36" />
+            </label>
+            <label class="slider-row">
+              <span>Text TF-IDF &amp; fuzzy <strong id="lbl-w-text">30%</strong></span>
+              <input type="range" id="w-text" min="0" max="100" value="30" />
+            </label>
+            <label class="slider-row">
+              <span>Category match <strong id="lbl-w-category">16%</strong></span>
+              <input type="range" id="w-category" min="0" max="100" value="16" />
+            </label>
+            <label class="slider-row">
+              <span>Campus distance <strong id="lbl-w-location">10%</strong></span>
+              <input type="range" id="w-location" min="0" max="100" value="10" />
+            </label>
+            <label class="slider-row">
+              <span>Timeline plausibility <strong id="lbl-w-time">8%</strong></span>
+              <input type="range" id="w-time" min="0" max="100" value="8" />
+            </label>
+          </div>
+          <div class="rerank-results" id="rerank-results"></div>
+        </div>
+
+        <!-- Database & Architecture Summary -->
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>Database &amp; Index Telemetry</h2>
+              <p class="muted-sm" id="engine-db-name">SQLite 3 + FTS5</p>
+            </div>
+          </div>
+          <div id="engine-schema-stats" class="schema-stats"></div>
+          <div class="algo-notes" id="engine-algo-notes"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Report Lost/Found Item Modal -->
+  <div class="modal-backdrop hidden" id="modal-report" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h2 id="report-modal-title">Report a Lost or Found Item</h2>
+        <button class="icon-btn" data-close="modal-report" aria-label="Close modal">✕</button>
+      </div>
+      <form id="report-form" class="modal-body">
+        <div class="type-switch" role="radiogroup" aria-label="Report type">
+          <label class="type-option">
+            <input type="radio" name="report_type" value="lost" checked />
+            <span class="type-card">
+              <strong>I Lost Something</strong>
+              <small>Notify me when a matching item is turned in</small>
+            </span>
+          </label>
+          <label class="type-option">
+            <input type="radio" name="report_type" value="found" />
+            <span class="type-card">
+              <strong>I Found Something</strong>
+              <small>Hold securely &amp; verify the real owner privately</small>
+            </span>
+          </label>
+        </div>
+
+        <div class="form-grid">
+          <label class="field field-full">
+            <span>Item title *</span>
+            <input type="text" name="title" required placeholder="e.g. Black Sony Wireless Earbuds Case" />
+          </label>
+
+          <label class="field">
+            <span>Category *</span>
+            <select name="category" id="report-category" required></select>
+          </label>
+
+          <label class="field">
+            <span>Campus zone / building *</span>
+            <select name="zone_id" id="report-zone" required></select>
+          </label>
+
+          <label class="field">
+            <span>Brand (optional)</span>
+            <input type="text" name="brand" placeholder="e.g. Sony, Apple, Fossil" />
+          </label>
+
+          <label class="field">
+            <span>Color &amp; material tags</span>
+            <input type="text" name="color_tags" placeholder="e.g. brown leather matte" />
+          </label>
+
+          <label class="field">
+            <span>Date &amp; approximate time *</span>
+            <input type="datetime-local" name="event_date" id="report-date" required />
+          </label>
+
+          <label class="field">
+            <span>Specific spot</span>
+            <input type="text" name="location_detail" placeholder="e.g. 2nd floor table near window" />
+          </label>
+
+          <label class="field field-full">
+            <span>Description *</span>
+            <textarea name="description" rows="3" required placeholder="Describe shape, size, wear, stickers, or condition. Avoid posting secret ownership details publicly!"></textarea>
+          </label>
+        </div>
+
+        <div class="upload-zone" id="upload-zone">
+          <input type="file" id="report-photo" name="photo" accept="image/jpeg,image/png,image/webp" hidden />
+          <div id="upload-placeholder" class="upload-placeholder">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+            <strong>Attach a clear photo</strong>
+            <span>JPG, PNG, or WEBP · Up to 10 MB · Powers perceptual hash &amp; color similarity</span>
+          </div>
+          <div id="upload-preview-wrap" class="upload-preview-wrap hidden">
+            <img id="upload-preview-img" src="" alt="Upload preview" />
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-remove-photo">Remove photo</button>
+          </div>
+        </div>
+
+        <div class="privacy-box">
+          <div class="privacy-box-head">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <strong>Private Ownership Verification</strong>
+          </div>
+          <div class="form-grid">
+            <label class="field field-full">
+              <span>Challenge question shown to claimants</span>
+              <input type="text" name="verification_prompt" placeholder="e.g. Name one card inside or a hidden scratch on the bottom" />
+            </label>
+            <label class="field field-full">
+              <span>Secret clue / proof note <em class="muted-inline">(Never shown publicly — visible only to you &amp; campus staff)</em></span>
+              <input type="text" name="secret_clue" placeholder="e.g. Student ID ending in 482, small dent near USB port" />
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="modal-report">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-report">Publish &amp; Find Matches</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Item Detail & Match Inspector Modal -->
+  <div class="modal-backdrop hidden" id="modal-detail" role="dialog" aria-modal="true" aria-label="Item details">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <div class="modal-title-group">
+          <span class="mono ref-chip" id="detail-ref"></span>
+          <h2 id="detail-title">Item Details</h2>
+        </div>
+        <button class="icon-btn" data-close="modal-detail" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body" id="detail-body"></div>
+    </div>
+  </div>
+
+  <!-- Match Comparison Modal -->
+  <div class="modal-backdrop hidden" id="modal-match" role="dialog" aria-modal="true" aria-label="Match breakdown">
+    <div class="modal modal-xl">
+      <div class="modal-head">
+        <div class="modal-title-group">
+          <span class="score-pill" id="match-modal-score"></span>
+          <h2>Match Breakdown &amp; Verification</h2>
+        </div>
+        <button class="icon-btn" data-close="modal-match" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body" id="match-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Private Claim Submission Modal -->
+  <div class="modal-backdrop hidden" id="modal-claim" role="dialog" aria-modal="true" aria-label="Verify ownership privately">
+    <div class="modal modal-md">
+      <div class="modal-head">
+        <h2>Verify Ownership Privately</h2>
+        <button class="icon-btn" data-close="modal-claim" aria-label="Close modal">✕</button>
+      </div>
+      <form id="claim-form" class="modal-body">
+        <input type="hidden" id="claim-item-id" />
+        <input type="hidden" id="claim-match-id" />
+        <div class="challenge-card">
+          <span class="label-caps">Holder's Verification Prompt</span>
+          <p id="claim-prompt-text"></p>
+        </div>
+        <label class="field field-full">
+          <span>Your private answer *</span>
+          <textarea id="claim-answer" rows="4" required placeholder="Provide specific details only the real owner would know (contents, serial fragment, scratches, lockscreen, etc.)."></textarea>
+        </label>
+        <label class="field field-full">
+          <span>Private contact info (revealed after verification)</span>
+          <input type="text" id="claim-contact" placeholder="e.g. email or campus extension" />
+        </label>
+        <p class="privacy-footnote">
+          Your answer is stored privately and only visible to the item holder and campus Lost &amp; Found staff.
+        </p>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close="modal-claim">Cancel</button>
+          <button type="submit" class="btn btn-primary">Submit Private Claim</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Auth / Demo Account Switcher Modal -->
+  <div class="modal-backdrop hidden" id="modal-auth" role="dialog" aria-modal="true" aria-label="Sign in or switch account">
+    <div class="modal modal-md">
+      <div class="modal-head">
+        <h2>Your FindIt Account</h2>
+        <button class="icon-btn" data-close="modal-auth" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="auth-current-banner" class="auth-current hidden"></div>
+
+        <div class="demo-accounts-block">
+          <span class="label-caps">Quick demo sign-in (password: <code>findit2026</code>)</span>
+          <div class="demo-users-list" id="demo-users-list"></div>
+        </div>
+
+        <div class="divider-or"><span>or sign in with email</span></div>
+
+        <div class="auth-tabs">
+          <button class="seg-btn active" id="auth-tab-login" type="button">Sign in</button>
+          <button class="seg-btn" id="auth-tab-register" type="button">Create account</button>
+        </div>
+
+        <form id="auth-form" class="stack-sm">
+          <label class="field hidden" id="auth-name-wrap">
+            <span>Full name</span>
+            <input type="text" id="auth-full-name" placeholder="Your name" />
+          </label>
+          <label class="field hidden" id="auth-dept-wrap">
+            <span>Department / Role</span>
+            <input type="text" id="auth-dept" placeholder="e.g. Biology, Visitor" />
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input type="email" id="auth-email" required placeholder="you@campus.edu" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input type="password" id="auth-password" required placeholder="Minimum 6 characters" />
+          </label>
+          <p class="form-error hidden" id="auth-error"></p>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-secondary hidden" id="btn-logout">Sign out</button>
+            <button type="submit" class="btn btn-primary" id="btn-auth-submit">Sign in</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
